@@ -30,6 +30,14 @@ class CvAnalysis extends Model
         'recommendations',
         'upload_date',
         'status',
+        'source',
+        'device_id',
+        'user_id',
+        'stored_file',
+        'profile',
+        'candidate_name',
+        'candidate_email',
+        'candidate_phone',
     ];
 
     /**
@@ -43,6 +51,7 @@ class CvAnalysis extends Model
             'status' => CVStatus::class,
             'upload_date' => 'datetime',
             'recommendations' => 'array',
+            'profile' => 'array',
         ];
     }
 }

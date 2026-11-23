@@ -41,6 +41,25 @@ class CvAnalysisRepository extends BaseRepository implements CvAnalysisRepositor
             $query->where('status', $status);
         }
 
+        if ($source = $filters['source'] ?? null) {
+            $query->where('source', $source);
+        }
+        if ($search = trim((string) ($filters['search'] ?? ''))) {
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+            $query->where(function ($q) use ($like) {
+                $q->where('filename', 'like', $like)
+                    ->orWhere('candidate_name', 'like', $like)
+                    ->orWhere('candidate_email', 'like', $like)
+                    ->orWhere('candidate_phone', 'like', $like);
+            });
+        }
+        if ($from = $filters['from'] ?? null) {
+            $query->whereDate('upload_date', '>=', $from);
+        }
+        if ($to = $filters['to'] ?? null) {
+            $query->whereDate('upload_date', '<=', $to);
+        }
+
         $query->orderByDesc('upload_date');
 
         return $query->paginate($limit, ['*'], 'page', $page);

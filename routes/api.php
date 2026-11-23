@@ -776,6 +776,7 @@ Route::middleware(['auth:api', 'role:ADMIN'])->group(function () {
     Route::get('/admin/cv-analysis/stats', [AdminAiController::class, 'cvStats']);
     Route::get('/admin/cv-analysis/recent', [AdminAiController::class, 'recentCvAnalysis']);
     Route::get('/admin/cv-analysis/recommendations', [AdminAiController::class, 'cvRecommendations']);
+    Route::get('/admin/cv-analysis/{id}/file', [AdminAiController::class, 'downloadCvFile']);
     Route::get('/admin/cv-analysis/{id}', [AdminAiController::class, 'showCvAnalysis']);
     Route::post('/admin/cv/analyze', [AdminAiController::class, 'analyzeCv']);
     Route::post('/admin/cv/upload', [AdminAiController::class, 'uploadCv']);

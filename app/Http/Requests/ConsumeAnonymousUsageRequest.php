@@ -28,6 +28,8 @@ class ConsumeAnonymousUsageRequest extends FormRequest
         return [
             'deviceId' => ['required', 'string'],
             'featureKey' => ['required', 'string'],
+            'file' => ['nullable', 'string', 'max:11000000'],
+            'profile' => ['nullable', 'array'],
         ];
     }
 }

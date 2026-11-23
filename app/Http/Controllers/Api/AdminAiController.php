@@ -8,6 +8,7 @@ use App\Http\Resources\CvAnalysisResource;
 use App\Http\Resources\InterviewSessionResource;
 use App\Models\Candidature;
 use App\Models\CvAnalysis;
+use Illuminate\Support\Facades\Storage;
 use App\Models\InterviewSession;
 use App\Services\Admin\AdminActionService;
 use App\Services\Admin\AdminReportingService;
@@ -99,6 +100,10 @@ class AdminAiController extends Controller
 
         $paginator = $this->cvAnalysisService->paginate($page, $limit, [
             'status' => $request->query('status'),
+            'source' => $request->query('source'),
+            'search' => $request->query('search'),
+            'from' => $request->query('from'),
+            'to' => $request->query('to'),
         ]);
 
         $paginator->setCollection(
@@ -257,6 +262,14 @@ class AdminAiController extends Controller
             new OA\Response(response: 404, description: 'Analyse introuvable'),
         ]
     )]
+    public function downloadCvFile(string $id)
+    {
+        $cv = CvAnalysis::find($id);
+        abort_if(! $cv || ! $cv->stored_file || ! Storage::disk('local')->exists($cv->stored_file), 404, 'Fichier introuvable');
+
+        return Storage::disk('local')->download($cv->stored_file, $cv->filename);
+    }
+
     public function destroyCvAnalysis(string $id)
     {
         $cv = CvAnalysis::find($id);

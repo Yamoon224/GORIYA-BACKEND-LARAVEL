@@ -50,7 +50,12 @@ class AnonymousUsageController extends Controller
 
         // Même trace que FeatureUsageController::consume() pour les visiteurs.
         if (($usage['allowed'] ?? false) && $data['featureKey'] === CvAnalysisLogService::FEATURE_KEY) {
-            $this->cvAnalysisLog->record($request->input('filename'), $request->input('score'), $request->input('recommendations'));
+            $this->cvAnalysisLog->record($request->input('filename'), $request->input('score'), $request->input('recommendations'), [
+                'source' => 'visitor',
+                'device_id' => $data['deviceId'],
+                'file' => $request->input('file'),
+                'profile' => $request->input('profile'),
+            ]);
         }
 
         return response()->json($usage);

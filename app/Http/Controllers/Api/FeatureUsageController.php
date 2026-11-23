@@ -78,7 +78,11 @@ class FeatureUsageController extends Controller
         // `filename` / `score` (facultatifs) : envoyés par standard après une
         // analyse de CV réussie, pour alimenter les tableaux de bord admin.
         if ($usage['allowed'] && $featureKey === CvAnalysisLogService::FEATURE_KEY) {
-            $this->cvAnalysisLog->record($request->input('filename'), $request->input('score'), $request->input('recommendations'));
+            $this->cvAnalysisLog->record($request->input('filename'), $request->input('score'), $request->input('recommendations'), [
+                'source' => 'member',
+                'user_id' => $request->user()->id,
+                'profile' => $request->input('profile'),
+            ]);
         }
 
         return response()->json($usage);

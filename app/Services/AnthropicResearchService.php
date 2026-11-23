@@ -21,7 +21,7 @@ class AnthropicResearchService implements CompanyResearchServiceInterface
     use InteractsWithClaude;
 
     /** Nombre maximal de requêtes web par recherche (coût et durée). */
-    private const MAX_WEB_SEARCHES = 5;
+    private const MAX_WEB_SEARCHES = 3;
 
     private const RESEARCH_FALLBACK = [
         'historique' => "Aucune information disponible pour le moment sur l'historique de cette entreprise.",
@@ -146,7 +146,13 @@ PROMPT;
 
         $fiche = is_array($parsed['fiche'] ?? null) ? $parsed['fiche'] : [];
 
+        $siteWeb = $text($fiche['siteWeb'] ?? '');
+        $host = parse_url(preg_match('#^https?://#i', $siteWeb) ? $siteWeb : 'https://'.$siteWeb, PHP_URL_HOST);
+
         return [
+            'logo' => $siteWeb !== '' && is_string($host) && str_contains($host, '.')
+                ? 'https://www.google.com/s2/favicons?domain='.rawurlencode(preg_replace('/^www\./', '', $host)).'&sz=128'
+                : '',
             'presentation' => $text($parsed['presentation'] ?? ''),
             'fiche' => collect(['secteur', 'creation', 'siege', 'effectif', 'siteWeb', 'groupe'])
                 ->mapWithKeys(fn (string $key) => [$key => $text($fiche[$key] ?? '')])
