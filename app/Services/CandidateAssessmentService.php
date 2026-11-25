@@ -4,22 +4,20 @@ namespace App\Services;
 
 use App\Contracts\AiAnalysisServiceInterface;
 use App\Enums\CandidateAssessmentStatus;
+use App\Jobs\AssessCandidateJob;
 use App\Models\Candidature;
 use App\Models\CandidateAssessment;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * Orchestration de l'évaluation IA approfondie d'un candidat — un appel
  * AiAnalysisServiceInterface::assessCandidate() sur le dossier réel assemblé
- * par CandidatureCompatibilityService (voir AnthropicService).
+ * par CandidatureCompatibilityService (voir AssessCandidateJob, qui exécute
+ * cet appel en arrière-plan).
  */
 class CandidateAssessmentService
 {
     public function __construct(
         private readonly AiAnalysisServiceInterface $aiAnalysisService,
-        private readonly WebhookService $webhookService,
-        private readonly CandidatureCompatibilityService $compatibilityService,
     ) {}
 
     public function find(string $candidatureId): ?CandidateAssessment
@@ -33,63 +31,16 @@ class CandidateAssessmentService
      */
     public function create(Candidature $candidature, ?string $exchangeNotes = null): CandidateAssessment
     {
-        $jobOffer = $candidature->jobOffer;
-
         $assessment = CandidateAssessment::updateOrCreate(
             ['candidature_id' => $candidature->id],
             ['status' => CandidateAssessmentStatus::PENDING],
         );
 
-        try {
-            // Un seul appel IA, sur le dossier réel du candidat (CV, profil,
-            // compétences, lettre, réponses) — le même que celui du score de
-            // compatibilité de la carte. Auparavant l'IA ne recevait que le
-            // nom, l'e-mail et l'intitulé du poste : des scores sans fondement.
-            $job = $this->compatibilityService->jobData($candidature);
-            $result = $job
-                ? $this->aiAnalysisService->assessCandidate(
-                    $this->compatibilityService->candidateData($candidature),
-                    $job,
-                    $exchangeNotes ?? '',
-                )
-                : null;
-
-            // IA indisponible : échec assumé plutôt que des scores inventés.
-            if ($result === null) {
-                $assessment->update(['status' => CandidateAssessmentStatus::FAILED]);
-
-                return $assessment->fresh();
-            }
-
-            $technicalScore = $result['technicalScore'];
-            $culturalFitScore = $result['culturalFitScore'];
-            $softSkillsScore = $result['softSkillsScore'];
-            $overallScore = (int) round(($technicalScore + $culturalFitScore + $softSkillsScore) / 3);
-
-            $assessment->update([
-                'technical_score' => $technicalScore,
-                'cultural_fit_score' => $culturalFitScore,
-                'soft_skills_score' => $softSkillsScore,
-                'overall_score' => $overallScore,
-                'skills_test' => $result['questions'],
-                'soft_skills_feedback' => $result['feedback'],
-                'status' => CandidateAssessmentStatus::COMPLETED,
-            ]);
-
-            if ($companyId = $jobOffer?->company_id) {
-                $this->webhookService->dispatch($companyId, 'candidate_assessment.completed', [
-                    'candidatureId' => $candidature->id,
-                    'assessmentId' => $assessment->id,
-                    'overallScore' => $overallScore,
-                    'technicalScore' => $technicalScore,
-                    'culturalFitScore' => $culturalFitScore,
-                    'softSkillsScore' => $softSkillsScore,
-                ]);
-            }
-        } catch (Throwable $e) {
-            Log::error('Candidate assessment failed: '.$e->getMessage());
-            $assessment->update(['status' => CandidateAssessmentStatus::FAILED]);
-        }
+        // Appel Claude déporté en file d'attente : la réponse HTTP ne doit pas
+        // attendre l'évaluation (voir AssessCandidateJob, qui notifie
+        // l'entreprise par webhook une fois le résultat disponible). Le client
+        // suit la progression via `status` sur GET /candidatures/{id}/assessment.
+        AssessCandidateJob::dispatch($assessment->id, $candidature->id, $exchangeNotes);
 
         return $assessment->fresh();
     }

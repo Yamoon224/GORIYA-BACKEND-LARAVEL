@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use App\Contracts\AiAnalysisServiceInterface;
 use App\Enums\CVStatus;
 use App\Http\Concerns\HandlesUniqueViolations;
+use App\Jobs\AnalyzeCvJob;
 use App\Models\CvAnalysis;
 use App\Repositories\Contracts\CvAnalysisRepositoryInterface;
 use App\Services\Concerns\MapsFieldsToColumns;
@@ -13,7 +13,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Mirroir de backend/src/cv-analysis/cv-analysis.service.ts.
@@ -30,7 +29,6 @@ class CvAnalysisService
 
     public function __construct(
         private readonly CvAnalysisRepositoryInterface $cvAnalysisRepository,
-        private readonly AiAnalysisServiceInterface $aiAnalysisService,
     ) {}
 
     /*
@@ -42,9 +40,7 @@ class CvAnalysisService
     */
     public function create(UploadedFile $file): CvAnalysis
     {
-        $binary = $file->get();
         $mimeType = $file->getMimeType();
-        $originalName = $file->getClientOriginalName();
 
         if (! in_array($mimeType, self::ALLOWED_FILE_TYPES, true)) {
             abort(400, 'Unsupported file type. Only PDF and Word allowed.');
@@ -64,16 +60,10 @@ class CvAnalysisService
             $this->abortOnUniqueViolation($e, []);
         }
 
-        try {
-            $result = $this->aiAnalysisService->analyzeCV($binary, $mimeType, $originalName);
-            $this->cvAnalysisRepository->update($cv, [
-                'analysis_score' => $result['score'],
-                'recommendations' => $result['recommendations'],
-                'status' => CVStatus::COMPLETED,
-            ]);
-        } catch (Throwable) {
-            $this->cvAnalysisRepository->update($cv, ['status' => CVStatus::FAILED]);
-        }
+        // Appel Claude déporté en file d'attente : la réponse HTTP ne doit pas
+        // attendre l'analyse (voir AnalyzeCvJob). Le client suit la progression
+        // via `status` (ANALYZING -> COMPLETED/FAILED) sur GET /cv-analysis/{id}.
+        AnalyzeCvJob::dispatch($cv->id);
 
         return $cv;
     }
