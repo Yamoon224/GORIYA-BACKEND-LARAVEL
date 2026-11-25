@@ -120,6 +120,7 @@ Route::post('/auth/refresh', [AuthController::class, 'refresh']);
 
 // --- Cron externe (secret CRON_SECRET) ---
 Route::match(['get', 'post'], '/cron/subscriptions/expire', [\App\Http\Controllers\Api\CronController::class, 'expireSubscriptions']);
+Route::match(['get', 'post'], '/cron/queue/work', [\App\Http\Controllers\Api\CronController::class, 'processQueue']);
 
 // --- Users ---
 Route::post('/users', [UsersController::class, 'store']);
