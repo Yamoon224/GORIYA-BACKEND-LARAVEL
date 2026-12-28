@@ -34,7 +34,7 @@ use Illuminate\Support\Str;
 class PublicProfileService
 {
     /** Segments qui ne peuvent pas devenir une URL personnalisée. */
-    private const RESERVED_SLUGS = ['me', 'admin', 'api', 'auth', 'edit', 'profil', 'profile', 'settings', 'goriya'];
+    private const RESERVED_SLUGS = ['me', 'admin', 'api', 'auth', 'edit', 'profil', 'profile', 'settings', 'goriya', 'studio'];
 
     public function __construct(
         private readonly ConnectionService $connectionService,

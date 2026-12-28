@@ -79,9 +79,11 @@ use App\Http\Controllers\Api\PresentationsController;
 use App\Http\Controllers\Api\PromoCodesController;
 use App\Http\Controllers\Api\PublicProfileController;
 use App\Http\Controllers\Api\ScoringResultsController;
+use App\Http\Controllers\Api\StudioController;
 use App\Http\Controllers\Api\SubscriptionsController;
 use App\Http\Controllers\Api\UserLocaleController;
 use App\Http\Controllers\Api\UsersController;
+use App\Models\StudioDocument;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -570,6 +572,18 @@ Route::middleware('auth:api')->group(function () {
     Route::post('/pitches/{id}/send', [PitchController::class, 'sendToRecruiter']);
     Route::delete('/pitches/{id}', [PitchController::class, 'destroy']);
 });
+
+// --- Studio de création (brouillons scopés à l'utilisateur ; seule la lecture
+// d'un aperçu partagé par lien est publique) ---
+Route::middleware('auth:api')->prefix('me/studio')->group(function () {
+    Route::get('/', [StudioController::class, 'index']);
+    Route::put('/{format}', [StudioController::class, 'update'])->whereIn('format', StudioDocument::FORMATS);
+    Route::post('/{format}/assist', [StudioController::class, 'assist'])->whereIn('format', StudioDocument::FORMATS)
+        ->middleware('throttle:10,1');
+    Route::post('/{format}/share', [StudioController::class, 'share'])->whereIn('format', StudioDocument::FORMATS);
+    Route::delete('/{format}/share', [StudioController::class, 'unshare'])->whereIn('format', StudioDocument::FORMATS);
+});
+Route::get('/studio/shared/{token}', [StudioController::class, 'shared'])->middleware('throttle:60,1');
 
 // --- Presentations (Créateur de Présentations & Schémas IA — aucune route
 // publique, scopé à l'utilisateur authentifié comme Research/Pitches) ---
