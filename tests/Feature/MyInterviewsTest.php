@@ -36,6 +36,13 @@ class MyInterviewsTest extends TestCase
                 return ['id' => "room-{$this->rooms}", 'slug' => "entretien-{$this->rooms}", 'name' => $name, 'scheduledAt' => $scheduledAt, 'createdAt' => now()->toIso8601String()];
             }
 
+            public function listParticipants(string $slug): array
+            {
+                return [];
+            }
+
+            public function removeParticipant(string $slug, string $identity): void {}
+
             public function deleteRoom(string $slug): void {}
 
             public function issueToken(string $slug, string $identity, ?string $name = null, array $grants = [], int $ttlSeconds = 21600): array

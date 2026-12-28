@@ -37,6 +37,7 @@ class ScheduleCallSessionRequest extends FormRequest
             'invitees' => ['nullable', 'array', 'max:20'],
             'invitees.*' => ['email:filter', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'waitingRoom' => ['sometimes', 'boolean'],
         ];
     }
 }

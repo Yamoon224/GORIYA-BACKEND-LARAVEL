@@ -46,6 +46,28 @@ class LunionMeetService implements VideoCallProviderInterface
         }
     }
 
+    public function listParticipants(string $slug): array
+    {
+        $response = $this->client()->get("/sdk/rooms/{$slug}/participants");
+
+        if ($response->failed()) {
+            Log::error("lunion.meet participants failed ({$slug}): ".$response->body());
+            abort(502, "Impossible de lire les participants (fournisseur lunion.meet)");
+        }
+
+        return $response->json('participants') ?? [];
+    }
+
+    public function removeParticipant(string $slug, string $identity): void
+    {
+        $response = $this->client()->post("/sdk/rooms/{$slug}/participants/remove", ['identity' => $identity]);
+
+        if ($response->failed()) {
+            Log::error("lunion.meet participant removal failed ({$slug}): ".$response->body());
+            abort(502, "Impossible de retirer ce participant (fournisseur lunion.meet)");
+        }
+    }
+
     public function issueToken(
         string $slug,
         string $identity,

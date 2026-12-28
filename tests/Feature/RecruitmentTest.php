@@ -52,6 +52,13 @@ class RecruitmentTest extends TestCase
                 return ['id' => "room-{$this->rooms}", 'slug' => "entretien-{$this->rooms}", 'name' => $name, 'scheduledAt' => $scheduledAt, 'createdAt' => now()->toIso8601String()];
             }
 
+            public function listParticipants(string $slug): array
+            {
+                return [];
+            }
+
+            public function removeParticipant(string $slug, string $identity): void {}
+
             public function deleteRoom(string $slug): void
             {
                 $this->deleted[] = $slug;

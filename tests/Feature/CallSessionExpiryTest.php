@@ -48,6 +48,13 @@ class CallSessionExpiryTest extends TestCase
                 return ['id' => "room-{$this->rooms}", 'slug' => "salle-{$this->rooms}"];
             }
 
+            public function listParticipants(string $slug): array
+            {
+                return [];
+            }
+
+            public function removeParticipant(string $slug, string $identity): void {}
+
             public function deleteRoom(string $slug): void
             {
                 $this->deleted[] = $slug;

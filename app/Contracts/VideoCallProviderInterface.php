@@ -17,6 +17,11 @@ interface VideoCallProviderInterface
 
     public function deleteRoom(string $slug): void;
 
+    /** @return list<array{peerId: string, identity: ?string, name: ?string}> participants connectés */
+    public function listParticipants(string $slug): array;
+
+    public function removeParticipant(string $slug, string $identity): void;
+
     /**
      * Émet un token de connexion à court terme pour un participant. Doit
      * toujours être appelé depuis le backend (jamais exposer la clé API

@@ -29,7 +29,21 @@ class CallSessionResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $viewerId = $request->user()?->id;
+        $this->resource->loadMissing(['host', 'guests', 'interview']);
+        // Les noms des conviés ne sont montrés qu'aux personnes de la réunion :
+        // la réponse est aussi servie à qui ne connaît que le code.
+        $isMember = $viewerId === $this->host_id || $this->guests->contains('id', $viewerId);
+        $attendees = $isMember
+            ? collect([$this->host?->name])->merge($this->guests->pluck('name'))->filter()->values()->all()
+            : [];
+
         return [
+            'code' => $this->code,
+            'waitingRoom' => (bool) $this->waiting_room,
+            'locked' => (bool) $this->locked,
+            'durationMinutes' => $this->durationMinutes(),
+            'attendees' => $attendees,
             'id' => $this->id,
             'hostId' => $this->host_id,
             // Un invité (candidat convoqué) rejoint la session mais ne la clôture pas.

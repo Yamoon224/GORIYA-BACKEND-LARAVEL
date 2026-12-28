@@ -43,7 +43,24 @@ class CallSession extends Model
         'status',
         'recording_url',
         'ended_at',
+        'code',
+        'waiting_room',
+        'locked',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (CallSession $session) {
+            while (! $session->code || static::where('code', $session->code)->exists()) {
+                $session->code = (string) random_int(100_000_000, 999_999_999);
+            }
+        });
+    }
+
+    public function admissions(): HasMany
+    {
+        return $this->hasMany(CallAdmission::class);
+    }
 
     /**
      * @return array<string, string>
@@ -55,6 +72,8 @@ class CallSession extends Model
             'scheduled_at' => 'datetime',
             'invitees' => 'array',
             'ended_at' => 'datetime',
+            'waiting_room' => 'boolean',
+            'locked' => 'boolean',
         ];
     }
 

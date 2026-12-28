@@ -305,7 +305,12 @@ Route::prefix('external/v1')->middleware(['auth.apikey', 'throttle:api-client'])
 Route::middleware('auth:api')->group(function () {
     Route::get('/calls', [CallSessionsController::class, 'index']);
     Route::post('/calls', [CallSessionsController::class, 'store']);
+    Route::get('/calls/lookup', [CallSessionsController::class, 'lookup'])->middleware('throttle:10,1');
     Route::get('/calls/{id}', [CallSessionsController::class, 'show']);
+    Route::get('/calls/{id}/room', [CallSessionsController::class, 'room']);
+    Route::patch('/calls/{id}/room', [CallSessionsController::class, 'updateRoom']);
+    Route::post('/calls/{id}/admissions/{userId}', [CallSessionsController::class, 'decide']);
+    Route::post('/calls/{id}/remove', [CallSessionsController::class, 'remove']);
     Route::post('/calls/{id}/join', [CallSessionsController::class, 'join']);
     Route::post('/calls/{id}/end', [CallSessionsController::class, 'end']);
 });

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CallSessionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ScheduleCallSessionRequest;
 use App\Http\Resources\CallSessionResource;
+use App\Models\CallSession;
 use App\Services\CallSessionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -61,6 +63,7 @@ class CallSessionsController extends Controller
             $data['guestIds'] ?? [],
             $data['invitees'] ?? [],
             $data['description'] ?? null,
+            (bool) ($data['waitingRoom'] ?? false),
         );
 
         return new CallSessionResource($session);
@@ -121,7 +124,72 @@ class CallSessionsController extends Controller
             abort(404, 'Call session not found');
         }
 
-        return response()->json($this->callSessionService->issueJoinToken($session, $request->user()));
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:80']]);
+        abort_if($session->status === CallSessionStatus::ENDED, 400, 'Cette session est déjà terminée');
+
+        if (! $this->callSessionService->admit($session, $request->user())) {
+            // En salle d'attente : le client redemande jusqu'à la décision.
+            $session->admissions()->where('user_id', $request->user()->id)->first()?->touch();
+
+            return response()->json(['status' => 'waiting'], 202);
+        }
+
+        return response()->json($this->callSessionService->issueJoinToken($session, $request->user(), $data['name'] ?? null));
+    }
+
+    #[OA\Get(path: '/calls/lookup', tags: ['Calls'], summary: 'Retrouve une réunion par son code', security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'code', in: 'query', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'Réunion'), new OA\Response(response: 404, description: 'Code inconnu')])]
+    public function lookup(Request $request)
+    {
+        $code = preg_replace('/\D/', '', (string) $request->query('code'));
+        $session = $code ? $this->callSessionService->findByCode($code) : null;
+        if (! $session) {
+            abort(404, 'Aucune réunion ne correspond à ce code.');
+        }
+
+        return new CallSessionResource($session);
+    }
+
+    #[OA\Get(path: '/calls/{id}/room', tags: ['Calls'], summary: "Salle d'attente et verrouillage (organisateur)", security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'État de la salle')])]
+    public function room(string $id, Request $request)
+    {
+        return response()->json($this->callSessionService->roomState($this->hosted($id, $request)));
+    }
+
+    #[OA\Patch(path: '/calls/{id}/room', tags: ['Calls'], summary: 'Verrouille ou règle la salle d\'attente (organisateur)', security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'État de la salle')])]
+    public function updateRoom(string $id, Request $request)
+    {
+        $session = $this->hosted($id, $request);
+        $data = $request->validate(['waitingRoom' => ['sometimes', 'boolean'], 'locked' => ['sometimes', 'boolean']]);
+
+        return response()->json($this->callSessionService->roomState($this->callSessionService->updateRoom($session, $data)));
+    }
+
+    #[OA\Post(path: '/calls/{id}/admissions/{userId}', tags: ['Calls'], summary: 'Admet ou refuse un membre en attente (organisateur)', security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')), new OA\Parameter(name: 'userId', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'État de la salle')])]
+    public function decide(string $id, string $userId, Request $request)
+    {
+        $session = $this->hosted($id, $request);
+        $data = $request->validate(['admit' => ['required', 'boolean']]);
+        $this->callSessionService->decide($session, $userId, (bool) $data['admit']);
+
+        return response()->json($this->callSessionService->roomState($session));
+    }
+
+    #[OA\Post(path: '/calls/{id}/remove', tags: ['Calls'], summary: 'Retire un participant et bloque son retour (organisateur)', security: [['bearerAuth' => []]], parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string'))], responses: [new OA\Response(response: 200, description: 'Participant retiré')])]
+    public function remove(string $id, Request $request)
+    {
+        $session = $this->hosted($id, $request);
+        $data = $request->validate(['peerId' => ['required', 'string', 'max:100']]);
+        $this->callSessionService->remove($session, $data['peerId']);
+
+        return response()->json(['removed' => true]);
+    }
+
+    private function hosted(string $id, Request $request): CallSession
+    {
+        $session = $this->callSessionService->find($id) ?? abort(404, 'Call session not found');
+        $this->callSessionService->assertHost($session, $request->user());
+
+        return $session;
     }
 
     #[OA\Post(
